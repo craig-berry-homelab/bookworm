@@ -13,7 +13,7 @@ Location:
 from pathlib import Path
 
 import requests
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, jsonify, redirect, render_template, request, url_for
 from flask_login import login_required
 
 from services.container import container
@@ -367,8 +367,8 @@ def settings_page():
 @settings_bp.route('/hidden-titles')
 @login_required
 def hidden_titles_page():
-    """Display every hidden/unmonitored title across the library for bulk review."""
-    return render_template('hidden_titles.html', title='Hidden Titles - Bookworm')
+    """Hidden titles are now a section of the one settings page; keep old links working."""
+    return redirect(url_for('settings.settings_page') + '#hidden-titles')
 
 # --- AJAX tab content routes -------------------------------------------------
 

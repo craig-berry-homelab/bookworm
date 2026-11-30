@@ -3407,15 +3407,17 @@
         });
     }
 
-    document.querySelectorAll('.settings-sub-link').forEach(link => {
-        link.addEventListener('click', () => {
-            const section = link.getAttribute('data-settings-section');
-            if (section === 'general') {
-                if (!intervalId) intervalId = setInterval(fetchLogs, POLL_INTERVAL_MS);
-            } else {
+    // Settings is one long page: only poll while the log window is on screen
+    if ('IntersectionObserver' in window) {
+        new IntersectionObserver(entries => {
+            const visible = entries.some(e => e.isIntersecting);
+            if (visible && !intervalId) {
+                intervalId = setInterval(fetchLogs, POLL_INTERVAL_MS);
+                fetchLogs();
+            } else if (!visible && intervalId) {
                 clearInterval(intervalId);
                 intervalId = null;
             }
-        });
-    });
+        }).observe(logWindow);
+    }
 })();
