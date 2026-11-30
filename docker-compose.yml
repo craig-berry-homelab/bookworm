@@ -1,0 +1,20 @@
+services:
+  bookworm:
+    image: ghcr.io/craig-berry-homelab/bookworm:1.0.0   # or :latest
+    container_name: bookworm
+    environment:
+      - PUID=1000        # the user that owns your media folders (run `id`)
+      - PGID=1000
+      - UMASK=002
+      - TZ=Etc/UTC
+    ports:
+      - "8765:8765"
+    volumes:
+      - /path/to/bookworm/config:/config
+      - /path/to/audiobooks:/library
+      - /path/to/downloads:/downloads
+      - /path/to/import:/import
+      - /path/to/work:/work
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
