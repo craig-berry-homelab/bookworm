@@ -2,7 +2,7 @@
 Module Name: settings.py
 Author: AuralArchivist
 Created: August 9, 2025
-Last Modified: October 10, 2026
+Last Modified: December 5, 2026
 Description:
     Settings JSON API: live log tail, log download, update check, and
     performance metrics. The settings pages' configuration CRUD lives in
@@ -16,6 +16,8 @@ Endpoints:
 GET
     /settings/api/logs/download          Download log file
     /settings/api/logs/latest            Live log tail (current session)
+    /settings/api/earworms               Other products and their latest versions
+                                         (?refresh=1 bypasses the cache)
 
 POST
     /settings/api/system/check-updates   Check GitHub releases for a newer version
@@ -179,6 +181,18 @@ def download_logs():
     except Exception as e:
         logger.error(f"Error downloading logs: {e}", exc_info=True)
         return jsonify({'error': 'Internal error (details in server log)'}), 500
+
+
+@settings_api_bp.route('/earworms')
+def get_earworms_list():
+    """Other products listed in earworms.json with their latest GitHub release."""
+    try:
+        from services.earworms import get_earworms
+        force = request.args.get('refresh') in ('1', 'true')
+        return jsonify({'success': True, **get_earworms(force=force)})
+    except Exception as e:
+        logger.error(f"Error loading earworms: {e}", exc_info=True)
+        return jsonify({'success': False, 'error': 'Internal error (details in server log)', 'products': []}), 500
 
 
 @settings_api_bp.route('/system/check-updates', methods=['POST'])

@@ -67,8 +67,9 @@
 .aa-connected .pbtn-danger:hover{background:color-mix(in oklch,var(--er) 12%,transparent);}
 .aa-connected .pbtn:disabled{opacity:.45;cursor:not-allowed;}
 
-/* equal-width columns so all three buttons are the same size */
-#serviceTabs{display:inline-grid;grid-template-columns:repeat(3,1fr);background:var(--b3);border:1px solid var(--aa-line);border-radius:.25rem;padding:2px;gap:2px;margin-bottom:18px;max-width:100%;}
+/* equal-width columns so all the buttons are the same size */
+#serviceTabs{display:inline-grid;grid-template-columns:repeat(4,1fr);background:var(--b3);border:1px solid var(--aa-line);border-radius:.25rem;padding:2px;gap:2px;margin-bottom:18px;max-width:100%;}
+@media(max-width:640px){#serviceTabs{grid-template-columns:repeat(2,1fr);display:grid;}}
 #serviceTabs .service-tab{
   font:inherit;font-size:12.5px;font-weight:600;color:var(--aa-muted);background:transparent;border:none;border-radius:.25rem;
   padding:8px 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:.13s;white-space:nowrap;

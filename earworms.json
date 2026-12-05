@@ -1,0 +1,10 @@
+{
+  "_comment": "Other products shown on Settings > Connected Services > Earworms. Add one entry per product. 'repo' is a GitHub owner/name; the latest published release is shown as its version.",
+  "products": [
+    {
+      "name": "Bookworm (Android)",
+      "repo": "craig-berry-homelab/bookworm-app",
+      "description": "Android app for browsing and listening to your Bookworm library."
+    }
+  ]
+}

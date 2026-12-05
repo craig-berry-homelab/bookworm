@@ -3,7 +3,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css') }}?v=24">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/connected-services.css') }}?v=1">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/connected-services.css') }}?v=2">
 {% endblock %}
 
 {% block content %}
@@ -1341,6 +1341,9 @@
               <button role="tab" class="service-tab" data-service="mam">
                 <span class="w-2 h-2 rounded-full shrink-0 bg-base-content/20" id="mamDot"></span> MyAnonamouse
               </button>
+              <button role="tab" class="service-tab" data-service="earworms">
+                <span class="w-2 h-2 rounded-full shrink-0 bg-base-content/20" id="earwormsDot"></span> Earworms
+              </button>
             </div>
 
             <div class="service-pane" id="servicePane-audible">
@@ -1657,6 +1660,28 @@
               </div>
             </div>
 
+            <div class="service-pane hidden" id="servicePane-earworms">
+              <div class="pconnhead">
+                <div class="who">
+                  <div class="psvc-ico"><i class="fas fa-worm"></i></div>
+                  <div>
+                    <div class="nm">Earworms</div>
+                    <div class="sub">Other products that go with Bookworm, and their latest versions.</div>
+                  </div>
+                </div>
+                <div class="acts"><button class="pbtn pbtn-outline pbtn-sm" id="earwormsRefreshBtn"><i class="fas fa-rotate"></i> Check now</button></div>
+              </div>
+
+              <div class="ptbl-wrap">
+                <table class="ptbl">
+                  <thead><tr><th>Name</th><th>Version</th><th>Released</th></tr></thead>
+                  <tbody id="earwormsList"></tbody>
+                </table>
+              </div>
+              <p class="phint phint--center hidden" id="earwormsEmpty">No products listed yet.</p>
+              <p class="phint" id="earwormsCheckedAt"></p>
+            </div>
+
         </div>
     </div>
 
@@ -1844,7 +1869,7 @@
 <script src="{{ url_for('static', filename='js/libraries.js') }}?v=2"></script>
 <script src="{{ url_for('static', filename='js/naming-builder.js') }}?v=2"></script>
 <script src="{{ url_for('static', filename='js/audiobookshelf-settings.js') }}?v=2"></script>
-<script src="{{ url_for('static', filename='js/connected-services.js') }}?v=2"></script>
+<script src="{{ url_for('static', filename='js/connected-services.js') }}?v=3"></script>
 <script src="{{ url_for('static', filename='js/metadata_refresh.js') }}?v=8"></script>
 <script src="{{ url_for('static', filename='js/background-tasks.js') }}?v=2"></script>
 <script src="{{ url_for('static', filename='js/release-calendar-settings.js') }}?v=2"></script>
