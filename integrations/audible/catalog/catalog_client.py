@@ -54,6 +54,45 @@ class AudibleCatalogClient:
             self.logger.error("Error in search_books", extra={"query": query, "region": region, "error": str(e)}, exc_info=True)
             return []
     
+    def get_book_by_asin(self, asin: str, region: str = "us") -> Optional[Dict]:
+        """Look a single product up directly by ASIN.
+
+        Keyword search omits some products entirely (e.g. Kaiju: Battlefield
+        Surgeon, 1705209602), but the product endpoint still returns them.
+        Returns the formatted book, or None when the product is unknown or
+        comes back as an empty stub without a title.
+        """
+        if not asin:
+            return None
+        try:
+            params = {
+                "response_groups": self.search._build_search_params(query="", num_results=1, region=region)["response_groups"],
+                "marketplace": region,
+            }
+            url = f"{self.search.base_url}/{asin}"
+            self.error_handler.log_request_info(url, params, f"Get product: {asin}")
+
+            response = self.search.session.get(url, params=params, timeout=30)
+            if response.status_code == 404:
+                self.logger.info("Product not found", extra={"asin": asin, "region": region})
+                return None
+            if response.status_code != 200:
+                self.logger.warning("Product lookup failed", extra={"asin": asin, "region": region, "status_code": response.status_code})
+                return None
+            self.error_handler.handle_api_quota(response)
+
+            product = (response.json() or {}).get("product") or {}
+            if not product.get("title"):
+                self.logger.info("Product lookup returned no title", extra={"asin": asin, "region": region})
+                return None
+
+            books = self.formatter.process_search_results([product], region)
+            return books[0] if books else None
+
+        except Exception as e:
+            self.logger.error("Error in get_book_by_asin", extra={"asin": asin, "region": region, "error": str(e)}, exc_info=True)
+            return None
+
     def test_connection(self) -> tuple[bool, str]:
         """Test connection to Audible API"""
         try:
