@@ -1090,5 +1090,99 @@
         });
     }
 
+
+    // --- Earworms: other products and their latest releases (earworms.json) ---
+
+    const EARWORMS_POLL_MS = 30 * 60 * 1000;
+
+    function _formatDate(isoString) {
+        if (!isoString) return "";
+        try {
+            return new Date(isoString).toLocaleDateString();
+        } catch (e) {
+            return isoString;
+        }
+    }
+
+    function _setEarwormsDot(state) {
+        const dot = document.getElementById("earwormsDot");
+        if (!dot) return;
+        dot.className = "w-2 h-2 rounded-full shrink-0 " + (
+            state === "new"   ? "bg-info" :
+            state === "ok"    ? "bg-success" :
+            state === "error" ? "bg-warning" :
+                                "bg-base-content/20"
+        );
+    }
+
+    function renderEarworms(data) {
+        const list = document.getElementById("earwormsList");
+        const empty = document.getElementById("earwormsEmpty");
+        const checked = document.getElementById("earwormsCheckedAt");
+        if (!list) return;
+        const products = data.products || [];
+        list.innerHTML = "";
+        empty.classList.toggle("hidden", products.length > 0);
+
+        products.forEach(function (p) {
+            let version;
+            if (p.version) {
+                version = '<a class="link font-medium" href="' + AA.escapeHtml(p.release_url) + '" target="_blank" rel="noopener">'
+                    + AA.escapeHtml(p.version) + '</a>';
+                if (p.is_new) {
+                    version += ' <span class="badge badge-info badge-sm">New</span>';
+                    if (p.previous_version) {
+                        version += '<div class="text-xs text-base-content/60">Version ' + AA.escapeHtml(p.version)
+                            + ' is out (was ' + AA.escapeHtml(p.previous_version) + ')</div>';
+                    }
+                }
+            } else {
+                version = '<span class="text-base-content/50">Unknown</span>';
+            }
+            if (p.error) {
+                version += '<div class="text-xs text-warning">' + AA.escapeHtml(p.error) + '</div>';
+            }
+            const name = '<a class="link font-medium" href="' + AA.escapeHtml(p.repo_url) + '" target="_blank" rel="noopener">'
+                + AA.escapeHtml(p.name) + '</a>'
+                + (p.description ? '<div class="text-xs text-base-content/60">' + AA.escapeHtml(p.description) + '</div>' : "");
+            const tr = document.createElement("tr");
+            tr.innerHTML = '<td>' + name + '</td><td>' + version + '</td><td>' + AA.escapeHtml(_formatDate(p.published_at)) + '</td>';
+            list.appendChild(tr);
+        });
+
+        const anyNew = products.some(function (p) { return p.is_new; });
+        const anyError = products.some(function (p) { return p.error; });
+        _setEarwormsDot(!products.length ? "none" : anyNew ? "new" : anyError ? "error" : "ok");
+        if (checked) checked.textContent = data.checked_at ? "Last checked " + formatDateTime(data.checked_at) : "";
+    }
+
+    async function loadEarworms(force) {
+        try {
+            const resp = await AA.apiFetch("/settings/api/earworms" + (force ? "?refresh=1" : ""));
+            if (!resp.ok) {
+                _setEarwormsDot("error");
+                return;
+            }
+            renderEarworms(resp.data || {});
+        } catch (err) {
+            notifyError("Failed to load Earworms", err);
+        }
+    }
+
+    const earwormsRefreshBtn = document.getElementById("earwormsRefreshBtn");
+    if (earwormsRefreshBtn) {
+        earwormsRefreshBtn.addEventListener("click", function () {
+            earwormsRefreshBtn.disabled = true;
+            loadEarworms(true).finally(function () {
+                earwormsRefreshBtn.disabled = false;
+            });
+        });
+    }
+
+    if (document.getElementById("servicePane-earworms")) {
+        loadEarworms(false);
+        setInterval(function () { loadEarworms(false); }, EARWORMS_POLL_MS);
+    }
+
     loadConnectedServices();
 })();
