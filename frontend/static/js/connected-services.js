@@ -871,26 +871,116 @@
         }
     }
 
+    // ---- Audible library sync (Full / Quick) with progress polling ----
     const audibleSyncFullBtn = document.getElementById("audibleSyncFullBtn");
+    const audibleSyncQuickBtn = document.getElementById("audibleSyncQuickBtn");
+    let _audibleSyncPollTimer = null;
+
+    function _setAudibleSyncButtonsDisabled(disabled) {
+        [audibleSyncFullBtn, audibleSyncQuickBtn].forEach(function (b) { if (b) b.disabled = disabled; });
+    }
+
+    function _setAudibleSyncStatus(text) {
+        const el = document.getElementById("audibleSyncStatus");
+        if (el) el.textContent = text;
+    }
+
+    function _describeAudibleSyncProgress(p) {
+        const total = p.total_books || 0;
+        const done = p.processed_books || 0;
+        if (p.status === "processing_metadata" && total > 0) {
+            return `Syncing… processed ${done}/${total} books`;
+        }
+        return p.message || "Syncing…";
+    }
+
+    function _finishAudibleSync(p) {
+        _audibleSyncPollTimer = null;
+        _setAudibleSyncButtonsDisabled(false);
+        if (p.status === "failed") {
+            _setAudibleSyncStatus(`Failed: ${p.error || p.message || "unknown error"}`);
+        } else if ((p.total_books || 0) === 0) {
+            _setAudibleSyncStatus(`Completed: ${p.message || "no books needed updating"}`);
+        } else {
+            const failed = p.failed_books ? `, ${p.failed_books} failed` : "";
+            _setAudibleSyncStatus(`Completed: processed ${p.processed_books || 0}/${p.total_books} books${failed}`);
+        }
+        loadAudibleLibraryStatus();
+    }
+
+    // Poll /sync/status until the background sync ends. `idleTries` covers the
+    // short gap before the server thread marks itself as syncing.
+    function _pollAudibleSync(idleTries) {
+        if (_audibleSyncPollTimer) clearTimeout(_audibleSyncPollTimer);
+        _audibleSyncPollTimer = setTimeout(async function () {
+            let d;
+            try {
+                const resp = await AA.apiFetch("/api/audible/library/sync/status");
+                d = ((resp.data || {}).data) || {};
+            } catch (err) {
+                d = null;
+            }
+            if (!d) {
+                _setAudibleSyncStatus("Lost contact with server, retrying…");
+                _pollAudibleSync(idleTries);
+                return;
+            }
+            const p = d.progress || {};
+            if (d.is_syncing) {
+                _setAudibleSyncButtonsDisabled(true);
+                _setAudibleSyncStatus(_describeAudibleSyncProgress(p));
+                _pollAudibleSync(0);
+            } else if ((p.status === "idle" || p.status === "starting") && idleTries < 5) {
+                _pollAudibleSync(idleTries + 1);
+            } else {
+                _finishAudibleSync(p);
+            }
+        }, 2000);
+    }
+
+    async function _startAudibleSync(url, label) {
+        _setAudibleSyncButtonsDisabled(true);
+        _setAudibleSyncStatus(`Starting ${label} sync…`);
+        try {
+            const resp = await AA.apiFetch(url, { method: "POST", body: JSON.stringify({}) });
+            const body = resp.data || {};
+            if (resp.status === 409) {
+                _setAudibleSyncStatus("Sync already running…");
+                _pollAudibleSync(0);
+                return;
+            }
+            if (!resp.ok || body.success === false) {
+                throw new Error(body.error || body.message || "Request failed");
+            }
+            _setAudibleSyncStatus(`${label} sync started…`);
+            _pollAudibleSync(0);
+        } catch (err) {
+            _setAudibleSyncButtonsDisabled(false);
+            _setAudibleSyncStatus(`Failed: ${err.message || "Request failed"}`);
+        }
+    }
+
     if (audibleSyncFullBtn) {
         audibleSyncFullBtn.addEventListener("click", function () {
-            _runAudibleAction(audibleSyncFullBtn, "audibleSyncStatus", "/api/audible/library/sync/full",
-                { method: "POST", body: JSON.stringify({}) },
-                (d) => d.message || "Full sync started.")
-                .then(() => loadAudibleLibraryStatus())
-                .catch(() => {});
+            _startAudibleSync("/api/audible/library/sync/full", "Full");
+        });
+    }
+    if (audibleSyncQuickBtn) {
+        audibleSyncQuickBtn.addEventListener("click", function () {
+            _startAudibleSync("/api/audible/library/sync/quick", "Quick");
         });
     }
 
-    const audibleSyncQuickBtn = document.getElementById("audibleSyncQuickBtn");
-    if (audibleSyncQuickBtn) {
-        audibleSyncQuickBtn.addEventListener("click", function () {
-            _runAudibleAction(audibleSyncQuickBtn, "audibleSyncStatus", "/api/audible/library/sync/quick",
-                { method: "POST", body: JSON.stringify({}) },
-                (d) => d.message || "Quick sync started.")
-                .then(() => loadAudibleLibraryStatus())
-                .catch(() => {});
-        });
+    // Resume showing progress if a sync is already running when the page opens.
+    if (audibleSyncFullBtn || audibleSyncQuickBtn) {
+        AA.apiFetch("/api/audible/library/sync/status").then(function (resp) {
+            const d = ((resp.data || {}).data) || {};
+            if (d.is_syncing) {
+                _setAudibleSyncButtonsDisabled(true);
+                _setAudibleSyncStatus(_describeAudibleSyncProgress(d.progress || {}));
+                _pollAudibleSync(0);
+            }
+        }).catch(function () {});
     }
 
     const audibleRefreshCacheBtn = document.getElementById("audibleRefreshCacheBtn");

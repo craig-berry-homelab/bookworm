@@ -64,6 +64,9 @@ class AudibleMetadataSyncService:
         self.batch_size = 20
         self.request_delay = 0.1
         self.cache_duration_hours = 6
+        # Quick Sync only refreshes books that are new or older than this.
+        # (A 6-hour cutoff made every Quick Sync re-process the whole library.)
+        self.quick_sync_stale_hours = 7 * 24
 
         self.logger.info("Audible Metadata Sync Service initialized")
 
@@ -108,6 +111,10 @@ class AudibleMetadataSyncService:
             
             if not basic_library:
                 if mode == SyncMode.QUICK:
+                    self._sync_progress['status'] = 'completed'
+                    self._sync_progress['message'] = 'Quick Sync complete - no books need updating'
+                    self._sync_progress['duration'] = (datetime.now() - start_time).total_seconds()
+                    self._emit_progress_update()
                     return {
                         'success': True,
                         'message': 'Quick Sync complete - no books need updating',
@@ -403,15 +410,15 @@ class AudibleMetadataSyncService:
             if not full_library:
                 self.logger.warning(
                     "API returned empty library; quick sync will refresh only outdated books",
-                    extra={"cache_hours": self.cache_duration_hours}
+                    extra={"cache_hours": self.quick_sync_stale_hours}
                 )
                 
-                outdated_asins = self.db_service.audible_library.get_outdated_books(self.cache_duration_hours)
+                outdated_asins = self.db_service.audible_library.get_outdated_books(self.quick_sync_stale_hours)
                 
                 if not outdated_asins:
                     self.logger.info(
                         "No outdated books found in database. Quick sync complete.",
-                        extra={"cache_hours": self.cache_duration_hours}
+                        extra={"cache_hours": self.quick_sync_stale_hours}
                     )
                     return []
                 
@@ -432,7 +439,7 @@ class AudibleMetadataSyncService:
                 )
                 return outdated_books
             
-            outdated_asins = set(self.db_service.audible_library.get_outdated_books(self.cache_duration_hours))
+            outdated_asins = set(self.db_service.audible_library.get_outdated_books(self.quick_sync_stale_hours))
             
             existing_asins = set(self.db_service.audible_library.get_all_asins())
             
