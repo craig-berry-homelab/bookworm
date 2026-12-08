@@ -315,7 +315,10 @@ class BookFileMatcher:
 
             if len(results) < limit:
                 external = self._lookup_external_metadata(asin, search_query or None, author or None)
-                add_candidate(external, 'external_asin', 0.9)
+                if external and self._payload_asin(external) == asin:
+                    add_candidate(external, 'external_asin', 0.9)
+                else:
+                    add_candidate(external, 'external_search', None)
 
         if search_query:
             library_matches = self.database_service.books.search_books(search_query)
@@ -616,7 +619,12 @@ class BookFileMatcher:
         else:
             author = authors_value
 
-        asin = asin_hint or pick('ASIN', 'asin')
+        # Prefer the ASIN of the book that was actually found; the hint is only
+        # used when the payload has none, so a different book never inherits it.
+        payload_asin = pick('ASIN', 'asin')
+        if isinstance(payload_asin, str) and payload_asin.strip().upper() in ('', 'N/A'):
+            payload_asin = None
+        asin = payload_asin or asin_hint
         narrator = pick('Narrator', 'narrator', default=extracted.get('narrator'))
         series = pick('Series', 'series', default=extracted.get('series') or '').strip()
         if series.upper() == 'N/A':

@@ -112,11 +112,7 @@ class MetadataSearchStrategies:
             if cancellation_context:
                 cancellation_context.raise_if_cancelled()
             
-            if not search_results:
-                self.logger.info("No results found for ASIN search", extra={"asin": asin})
-                return None
-            
-            exact_match = matcher.find_exact_asin_match(search_results, asin)
+            exact_match = matcher.find_exact_asin_match(search_results or [], asin)
             if exact_match:
                 self.logger.info(
                     "Found exact ASIN match",
@@ -124,28 +120,60 @@ class MetadataSearchStrategies:
                 )
                 return exact_match
             
-            for result in search_results:
-                result_asin = result.get('ASIN', '')
-                if result_asin and result_asin == asin:
-                    self.logger.info(
-                        "Found ASIN match in results",
-                        extra={"asin": asin, "title": result.get('Title')},
-                    )
-                    return result
+            # Audible keyword search leaves some products out entirely, so look
+            # the ASIN up directly before giving up on it.
+            direct_match = self._lookup_asin_directly(asin)
+            if direct_match:
+                return direct_match
             
             self.logger.info(
                 "No exact ASIN match found",
-                extra={"asin": asin, "result_count": len(search_results)},
+                extra={"asin": asin, "result_count": len(search_results or [])},
             )
             return None
             
         except Exception as e:
+            if "cancelled" in str(e).lower():
+                raise
             self.logger.error(
                 "Error in ASIN search strategy",
                 extra={"asin": asin, "error": str(e)},
                 exc_info=True,
             )
-            return None
+            return self._lookup_asin_directly(asin)
+    
+    def _lookup_asin_directly(self, asin: str) -> Optional[Dict]:
+        """Resolve an ASIN via the Audible product endpoint, then Audnexus."""
+        get_by_asin = getattr(self.audible_service, 'get_book_by_asin', None)
+        if callable(get_by_asin):
+            book = get_by_asin(asin, region="us")
+            if book and book.get('Title') and book.get('ASIN'):
+                self.logger.info(
+                    "Found ASIN via direct Audible product lookup",
+                    extra={"asin": asin, "title": book.get('Title')},
+                )
+                return book
+        
+        try:
+            from services.container import container
+            audnexus = container.get_audnexus_client()
+        except Exception as exc:
+            self.logger.debug("Audnexus client unavailable", extra={"asin": asin, "error": str(exc)})
+            audnexus = None
+        
+        if audnexus:
+            details = audnexus.get_book_details(asin, region="us", seed_authors=False)
+            if details and details.get('title'):
+                book = audnexus.format_book_for_compatibility(details)
+                if book.get('Title'):
+                    book['ASIN'] = book.get('ASIN') or asin
+                    self.logger.info(
+                        "Found ASIN via Audnexus",
+                        extra={"asin": asin, "title": book.get('Title')},
+                    )
+                    return book
+        
+        return None
     
     def _search_by_title_author_strategy(self, title: str, author: str, asin: str, 
                                         cancellation_context: Optional['CancellationContext'] = None) -> Optional[Dict]:

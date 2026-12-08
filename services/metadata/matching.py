@@ -11,6 +11,7 @@ Location:
     /services/metadata/matching.py
 """
 
+from difflib import SequenceMatcher
 from typing import List, Dict, Optional
 
 from core.logging import get_module_logger
@@ -42,6 +43,13 @@ class MetadataMatching:
             )
             
             for result in search_results:
+                if not self.titles_resemble(target_title_lower, result.get('Title', '')):
+                    self.logger.debug(
+                        "Skipping result with unrelated title",
+                        extra={"target_title": target_title, "result_title": result.get('Title', 'Unknown')},
+                    )
+                    continue
+
                 score = self._calculate_match_score(result, target_title_lower, target_author_lower)
                 
                 self.logger.debug(
@@ -64,13 +72,13 @@ class MetadataMatching:
                 )
                 return best_match
             
-            if search_results:
-                self.logger.info(
-                    "No confident match, using fallback",
-                    extra={"best_score": best_score},
-                )
-                return search_results[0]
-            
+            # Never fall back to an arbitrary result: an unrelated book is worse
+            # than no match (e.g. Audible search omits a title and its top hit
+            # is a different book by the same author).
+            self.logger.info(
+                "No confident match",
+                extra={"best_score": best_score, "target_title": target_title},
+            )
             return None
             
         except Exception as e:
@@ -79,7 +87,28 @@ class MetadataMatching:
                 extra={"error": str(e)},
                 exc_info=True,
             )
-            return search_results[0] if search_results else None
+            return None
+
+    def titles_resemble(self, target: str, candidate: str) -> bool:
+        """Whether a candidate title plausibly names the same book as target.
+
+        Accepts containment either way (subtitles, series prefixes), a high
+        word overlap, or a high character-sequence ratio.
+        """
+        target_norm = self._normalize_text(target or '')
+        candidate_norm = self._normalize_text(candidate or '')
+        if not target_norm or not candidate_norm:
+            return False
+        if target_norm == candidate_norm:
+            return True
+        if f" {target_norm} " in f" {candidate_norm} " or f" {candidate_norm} " in f" {target_norm} ":
+            return True
+        target_words = set(target_norm.split())
+        candidate_words = set(candidate_norm.split())
+        overlap = len(target_words & candidate_words) / min(len(target_words), len(candidate_words))
+        if overlap >= 0.75:
+            return True
+        return SequenceMatcher(None, target_norm, candidate_norm).ratio() >= 0.8
     
     def _calculate_match_score(self, result: Dict, target_title: str, target_author: str) -> float:
         """Calculate match score for a search result"""
