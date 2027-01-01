@@ -124,7 +124,12 @@ body {
     pointer-events: auto;
 }
 
+/* The menu button shows whenever the sidebar is off-canvas (below 1024 px) */
 @media (min-width: 1024px) {
+    .layout-menu-btn {
+        display: none;
+    }
+
     .layout-sidebar {
         position: sticky;
         top: 0;
