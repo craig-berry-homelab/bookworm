@@ -32,7 +32,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fonts/outfit.css') }}">
     
     <link rel="stylesheet" href="{{ url_for('static', filename='css/themes.css') }}?v=7">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=9">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=10">
     
     <link rel="stylesheet" href="{{ url_for('static', filename='css/library-silk.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/status-bar.css') }}?v=3">
@@ -218,7 +218,7 @@
         <div class="layout-main">
             <div class="navbar layout-navbar bg-base-100/80 border-b border-base-content/10 backdrop-blur px-4 sm:px-6 lg:px-10">
                 <div class="flex-none">
-                    <label for="layout-drawer" class="btn btn-ghost btn-square md:hidden aa-d" aria-label="Toggle navigation">
+                    <label for="layout-drawer" class="btn btn-ghost btn-square layout-menu-btn aa-d" aria-label="Toggle navigation">
                         <i class="fas fa-bars text-base"></i>
                     </label>
                     {% if mnav.back %}
